@@ -129,6 +129,18 @@ class TestMicrodata(unittest.TestCase):
         data = mde.extract(body, "http://blog.example.com/progress-report")
         self.assertEqual(data, expected)
 
+    def test_time_value_without_datetime(self):
+        body = """
+        <div itemscope>
+            <time itemprop="startDate">2025-02-03</time>
+            <time itemprop="endDate" datetime="2025-02-04">Tuesday</time>
+        </div>
+        """
+        item = MicrodataExtractor().extract(body)[0]
+        self.assertEqual(
+            item["properties"], {"startDate": "2025-02-03", "endDate": "2025-02-04"}
+        )
+
     def test_w3c_meter_element(self):
         body = get_testdata("w3c", "microdata.4.2.meter.html")
         expected = json.loads(

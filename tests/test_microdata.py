@@ -132,7 +132,7 @@ class TestMicrodata(unittest.TestCase):
     def test_time_value_without_datetime(self):
         body = """
         <div itemscope>
-            <time itemprop="startDate">2025-02-03</time>
+            <time itemprop="startDate">\n  2025-02-03\n</time>
             <time itemprop="endDate" datetime="2025-02-04">Tuesday</time>
         </div>
         """

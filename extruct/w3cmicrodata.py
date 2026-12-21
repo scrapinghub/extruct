@@ -229,7 +229,9 @@ class LxmlMicrodataExtractor:
             return node.get("value", "")
 
         elif node.tag in ("time",):
-            return node.get("datetime", "")
+            if "datetime" in node.attrib:
+                return node.get("datetime")
+            return strip_html5_whitespace("".join(node.xpath("text()")))
 
         # not in W3C specs but used in schema.org examples
         elif node.get("content"):

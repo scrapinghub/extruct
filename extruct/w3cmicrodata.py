@@ -110,7 +110,8 @@ class LxmlMicrodataExtractor:
 
             nodeid = node.get("itemid")
             if nodeid:
-                item["id"] = nodeid.strip()
+                nodeid = nodeid.strip()
+                item["id"] = urljoin(base_url, nodeid) if nodeid else nodeid
 
         properties = collections.defaultdict(list)
         for name, value in self._extract_properties(

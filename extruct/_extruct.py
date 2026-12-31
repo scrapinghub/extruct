@@ -140,7 +140,7 @@ def extract(
         uniform_processors: list[
             tuple[str, Callable[..., Any], list[Any], str | None]
         ] = []
-        if "microdata" in syntaxes:
+        if "microdata" in output:
             uniform_processors.append(
                 (
                     "microdata",
@@ -149,7 +149,7 @@ def extract(
                     schema_context,
                 )
             )
-        if "microformat" in syntaxes:
+        if "microformat" in output:
             uniform_processors.append(
                 (
                     "microformat",
@@ -158,7 +158,7 @@ def extract(
                     "http://microformats.org/wiki/",
                 )
             )
-        if "opengraph" in syntaxes:
+        if "opengraph" in output:
             uniform_processors.append(
                 (
                     "opengraph",
@@ -167,7 +167,7 @@ def extract(
                     None,
                 )
             )
-        if "dublincore" in syntaxes:
+        if "dublincore" in output:
             uniform_processors.append(
                 (
                     "dublincore",

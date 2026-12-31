@@ -9,6 +9,50 @@ from extruct.utils import parse_html
 from tests import get_testdata, jsonize_dict, replace_node_ref_with_node_id
 
 
+@pytest.mark.parametrize("uniform", [False, True])
+@pytest.mark.parametrize("errors", ["ignore", "log"])
+def test_failed_syntax_preserves_successful_extraction(uniform, errors, caplog):
+    body = (
+        '<html><head><meta property="og:title" content="Example">'
+        '<link rel="schema.DC"></head></html>'
+    )
+    data = extruct.extract(
+        body, syntaxes=["opengraph", "dublincore"], uniform=uniform, errors=errors
+    )
+    if uniform:
+        assert data == {
+            "opengraph": [
+                {"og:title": "Example", "@context": {"og": "http://ogp.me/ns#"}}
+            ]
+        }
+    else:
+        assert data == {
+            "opengraph": [
+                {
+                    "namespace": {"og": "http://ogp.me/ns#"},
+                    "properties": [("og:title", "Example")],
+                }
+            ]
+        }
+    if errors == "log":
+        assert len(caplog.records) == 1
+        assert "Failed to extract dublincore" in caplog.records[0].message
+        assert caplog.records[0].exc_info[1].args == ("href",)
+    else:
+        assert not caplog.records
+
+
+@pytest.mark.parametrize("uniform", [False, True])
+def test_failed_syntax_strict_raises_original_error(uniform):
+    body = (
+        '<html><head><meta property="og:title" content="Example">'
+        '<link rel="schema.DC"></head></html>'
+    )
+    with pytest.raises(KeyError) as exc_info:
+        extruct.extract(body, syntaxes=["opengraph", "dublincore"], uniform=uniform)
+    assert exc_info.value.args == ("href",)
+
+
 class TestGeneric(unittest.TestCase):
 
     maxDiff = None

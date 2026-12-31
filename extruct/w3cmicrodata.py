@@ -13,7 +13,6 @@ follows http://www.w3.org/TR/microdata/#json
 from __future__ import annotations
 
 import collections
-from functools import partial
 from typing import Any, Set
 from urllib.parse import urljoin
 
@@ -113,23 +112,11 @@ class LxmlMicrodataExtractor:
                 item["id"] = nodeid.strip()
 
         properties = collections.defaultdict(list)
-        for name, value in self._extract_properties(
-            node, items_seen=items_seen, base_url=base_url, itemids=itemids
-        ):
-            properties[name].append(value)
-
-        # process item references
-        refs = node.get("itemref", "").split()
-        if refs:
-            for refid in refs:
-                for name, value in self._extract_property_refs(
-                    node,
-                    refid,
-                    items_seen=items_seen,
-                    base_url=base_url,
-                    itemids=itemids,
-                ):
-                    properties[name].append(value)
+        for prop in self._property_nodes(node):
+            for name, value in self._extract_property(
+                prop, items_seen=items_seen, base_url=base_url, itemids=itemids
+            ):
+                properties[name].append(value)
 
         props = []
         for name, values in properties.items():
@@ -159,34 +146,39 @@ class LxmlMicrodataExtractor:
 
         return item
 
-    def _extract_properties(self, node, items_seen, base_url, itemids):
-        for prop in self._xp_prop(node):  # type: ignore[union-attr]
-            yield from self._extract_property(
-                prop, items_seen=items_seen, base_url=base_url, itemids=itemids
-            )
+    def _property_nodes(self, node):
+        props = self._xp_prop(node)
+        assert isinstance(props, list)
+        yield from props
+        refs = node.get("itemref", "").split()
+        if not refs:
+            return
 
-    def _extract_property_refs(self, node, refid, items_seen, base_url, itemids):
+        # References may overlap the item's descendants or one another.
+        # Track elements per item, as distinct elements may have equal values.
+        seen = {node, *props}
+        for refid in refs:
+            for prop in self._referenced_property_nodes(node, refid):
+                if prop not in seen:
+                    seen.add(prop)
+                    yield prop
+
+    def _referenced_property_nodes(self, node, refid):
         ref_node = node.xpath("id($refid)[1]", refid=refid)
         if not ref_node:
             return
         ref_node = ref_node[0]
-        extract_fn = partial(
-            self._extract_property,
-            items_seen=items_seen,
-            base_url=base_url,
-            itemids=itemids,
-        )
         if "itemprop" in ref_node.keys() and "itemscope" in ref_node.keys():
             # An full item will be extracted from the node, no need to look
             # for individual properties in child nodes
-            yield from extract_fn(ref_node)
+            yield ref_node
         else:
             base_parent_scope = ref_node.xpath("ancestor-or-self::*[@itemscope][1]")
             for prop in ref_node.xpath("descendant-or-self::*[@itemprop]"):
                 parent_scope = prop.xpath("ancestor::*[@itemscope][1]")
                 # Skip properties defined in a different scope than the ref_node
                 if parent_scope == base_parent_scope:
-                    yield from extract_fn(prop)
+                    yield prop
 
     def _extract_property(self, node, items_seen, base_url, itemids):
         props = node.get("itemprop").split()

@@ -10,6 +10,39 @@ class TestMicrodata(unittest.TestCase):
 
     maxDiff = None
 
+    def test_overlapping_itemrefs(self):
+        body = """
+        <div itemscope itemref="first group second">
+            <span id="first" itemprop="name">Alice</span>
+        </div>
+        <div id="group">
+            <span id="second" itemprop="name alias">Alice</span>
+        </div>
+        <div itemscope itemref="second"></div>
+        """
+        for nested in (True, False):
+            with self.subTest(nested=nested):
+                first, other = MicrodataExtractor(nested=nested).extract(body)
+                self.assertEqual(
+                    first["properties"], {"name": ["Alice", "Alice"], "alias": "Alice"}
+                )
+                self.assertEqual(
+                    other["properties"], {"name": "Alice", "alias": "Alice"}
+                )
+
+    def test_itemref_to_nested_property(self):
+        body = """
+        <div itemscope itemref="author">
+            <div id="author" itemprop="author" itemscope>
+                <span itemprop="name">Alice</span>
+            </div>
+        </div>
+        """
+        (item,) = MicrodataExtractor().extract(body)
+        self.assertEqual(
+            item["properties"]["author"], {"properties": {"name": "Alice"}}
+        )
+
     def _test_schemaorg(self, schema, indexes=None):
         indexes = indexes or [1]
         for i in indexes:

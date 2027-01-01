@@ -10,6 +10,29 @@ class TestMicrodata(unittest.TestCase):
 
     maxDiff = None
 
+    def test_itemid_preserves_non_html_whitespace(self):
+        html = '<div itemscope itemtype="https://schema.org/Book" itemid=" \xa0book\xa0 "></div>'
+        extractor = MicrodataExtractor(strict=True)
+        self.assertEqual(extractor.extract(html)[0]["id"], "\xa0book\xa0")
+        self.assertEqual(
+            extractor.extract(html, "https://example.org/")[0]["id"],
+            "https://example.org/\xa0book\xa0",
+        )
+
+    def test_itemid_resolves_against_base_url(self):
+        base = "https://example.org/catalog/index.html"
+        for itemid, expected in (
+            (" ../books/42 ", "https://example.org/books/42"),
+            ("#chapter", base + "#chapter"),
+            ("https://books.example/42", "https://books.example/42"),
+            ("urn:isbn:123", "urn:isbn:123"),
+        ):
+            with self.subTest(itemid=itemid):
+                html = f'<div itemscope itemtype="https://schema.org/Book" itemid="{itemid}"></div>'
+                extractor = MicrodataExtractor(strict=True)
+                self.assertEqual(extractor.extract(html, base)[0]["id"], expected)
+                self.assertEqual(extractor.extract(html)[0]["id"], itemid.strip())
+
     def _test_schemaorg(self, schema, indexes=None):
         indexes = indexes or [1]
         for i in indexes:
